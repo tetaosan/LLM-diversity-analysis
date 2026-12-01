@@ -1,163 +1,181 @@
-# LLM Output Diversity Analysis
+# LLM Diversity Analysis
 
-大規模言語モデル（LLM）に性格特性を与えることで、生成される回答の多様性がどのように変化するかを分析する研究プロジェクト。
+大学院で取り組んでいる、LLMの出力多様性に関する研究で使っている分析処理の一部をまとめたリポジトリです。
 
-## Overview
+研究では、LLMにBig Fiveの性格特性を与えることで、出力される連想語の多様性がどのように変わるかを調べています。
 
-現在の生成AIは高い性能を持つ一方で、同じような質問に対して似た回答に偏ることがあります。
+実際の研究データは公開できないため、このリポジトリでは公開用に作成したサンプルデータを使っています。
 
-本研究では、人間の性格を5つの特性で表す **Big Five** をプロンプトとしてLLMに与え、性格条件によって回答の多様性がどのように変化するかを検証しています。
+## 研究について
 
-評価には、人間を対象とした自由連想データとの比較を用いています。
+生成AIは同じ質問をしても、似た回答に偏ることがあります。
 
-## Research Question
+そこで、LLMに性格の違いを与えたら回答の幅も変わるのではないかと考え、Big Fiveの性格特性をプロンプトに加えて比較しています。
 
-主に以下の問いを検証しています。
+実験では主に、
 
-- 性格特性を与えることでLLMの出力多様性は向上するか
-- Big Fiveの各性格特性によって出力傾向は変化するか
-- LLMの回答は人間の自由連想とどの程度近いか
-- 回答数だけでなく、意味的にも多様な回答が生成されているか
+- 通常のLLM
+- 性格条件を変化させたLLM
+- Big Fiveの各特性を強くしたLLM
+- 人間の自由連想データ
 
-## Experimental Conditions
+を比較しています。
 
-主に以下の条件を比較しています。
+回答の多様性だけでなく、人間の回答とどれくらい近いのか、意味的にどのくらい広がっているのかも分析しています。
 
-- Default  
-  性格特性を与えない通常のLLM
+## 今入っているコード
 
-- Random  
-  性格条件をランダムに設定したLLM
+### `entropy.py`
 
-- O5~N5
-  Big Fiveのそれぞれの因子を際立たせた性格設定を与えたLLM
+連想語の出現頻度からShannon entropyを計算します。
 
-- Human  
-  人間による自由連想データ
+刺激語（cue）と実験条件（condition）ごとに、
 
-## Analysis Methods
+- entropy
+- 回答総数
+- ユニークな連想語数
 
-### Information Entropy
+を出力します。
 
-生成された回答の頻度分布から、回答が特定の単語に偏っているかを評価します。
+```bash
+python src/entropy.py sample_data/sample_association_data.csv
+```
 
-エントロピーが高いほど、さまざまな回答が生成されていることを示します。
+出力先を指定する場合：
 
-### Precision / Recall
+```bash
+python src/entropy.py sample_data/sample_association_data.csv \
+  --output entropy_results.csv
+```
 
-人間の自由連想データを基準として、LLMの回答との一致度を評価します。
+### `precision_recall.py`
 
-- Precision：LLMの回答のうち、人間にも見られる回答の割合
-- Recall：人間の回答をLLMがどの程度カバーしているか
+人間の自由連想データを基準に、各LLM条件のPrecisionとRecallを計算します。
 
-### Sentence-BERT
+ざっくり言うと、
 
-回答された単語を意味情報を持つベクトルへ変換し、単語同士の意味的な距離を分析します。
+- Precision：LLMが出した単語のうち、人間も答えていた割合
+- Recall：人間が答えた単語を、LLMがどのくらいカバーできたか
 
-### PCA
+を見ています。
 
-Sentence-BERTによって得られた高次元ベクトルを2次元に削減し、各実験条件における回答の意味的な広がりを可視化します。
+```bash
+python src/precision_recall.py sample_data/sample_association_data.csv
+```
 
-## Current Findings
+条件ごとの平均値も表示されます。
 
-現在の分析では、LLMに与える性格特性によって回答の多様性が変化する傾向を確認しています。
+### `pca_visualization.py`
 
-特に、一部の性格条件では通常条件よりも回答の広がりが大きくなることが確認されています。
+連想語をSentence-BERTでベクトル化し、PCAで2次元に落として散布図にします。
 
-一方で、人間の回答方法に近い条件を設定した場合でも、必ずしも最も高い多様性が得られるわけではなく、性格特性そのものがLLMの出力に影響している可能性があります。
+数値だけだと分かりにくい「回答が意味的にどのくらい広がっているか」を見るために使っています。
 
-現在はデータを追加しながら、その原因についてさらに分析を進めています。
+```bash
+python src/pca_visualization.py \
+  sample_data/sample_association_data.csv \
+  --cue 空 \
+  --model MODEL_NAME
+```
 
-## Technologies
+`MODEL_NAME`には使用するSentence-BERTのモデル名を指定します。
 
-- Python
-- pandas
-- NumPy
-- scikit-learn
-- matplotlib
-- PyTorch
-- Transformers
-- sentence-transformers
-- OpenAI API
-- Jupyter Notebook / Google Colab
+結果はデフォルトで、
 
-## Repository Structure
+```text
+assets/pca_example.png
+```
+
+に保存されます。
+
+## データ形式
+
+サンプルデータはこんな形です。
+
+```csv
+cue,word,condition,frequency
+空,青,human,40
+空,雲,human,30
+空,青,default,60
+空,宇宙,bigfive,25
+```
+
+| 列 | 内容 |
+|---|---|
+| cue | 刺激語 |
+| word | 連想語 |
+| condition | 実験条件 |
+| frequency | 出現回数 |
+
+現在は `空` と `海` を使ったダミーデータを置いています。
+
+## 構成
 
 ```text
 LLM-diversity-analysis/
-│
 ├── README.md
 ├── requirements.txt
-│
-├── src/
-│   ├── preprocessing.py
-│   ├── entropy.py
-│   ├── precision_recall.py
-│   ├── embedding.py
-│   └── pca_visualization.py
-│
-├── notebooks/
-│   └── demo_analysis.ipynb
-│
 ├── sample_data/
 │   └── sample_association_data.csv
-│
-└── assets/
-    └── pca_example.png
+└── src/
+    ├── entropy.py
+    ├── precision_recall.py
+    └── pca_visualization.py
 ```
 
-## Example Workflow
+PCAを実行すると `assets/` が作成され、グラフが保存されます。
+
+## 環境
+
+Pythonで動かしています。
+
+主に使っているライブラリは以下です。
 
 ```text
-Raw Data
-   ↓
-Data Preprocessing
-   ↓
-Entropy / Precision / Recall
-   ↓
-Sentence-BERT Embedding
-   ↓
-PCA Visualization
-   ↓
-Comparison between LLM conditions and Human data
+numpy
+pandas
+matplotlib
+scikit-learn
+sentence-transformers
+torch
+transformers
 ```
 
-## Data
+インストール：
 
-実際の研究で使用しているデータには、研究目的で提供・収集されたデータが含まれるため、本リポジトリでは公開していません。
-
-公開用には、実際のデータ構造を再現したサンプルデータを使用します。
-
-## Security
-
-APIキーなどの秘密情報はGitHub上には保存していません。
-
-環境変数を利用し、以下のようなファイルは `.gitignore` で管理対象外としています。
-
-```text
-.env
-data/
-*.pkl
-__pycache__/
-.ipynb_checkpoints/
+```bash
+pip install -r requirements.txt
 ```
 
-## Future Work
+## 現在の研究状況
 
-- 実験データの追加
-- Big Fiveの性格特性間の関係を考慮した分析
-- Sentence-BERTを用いた意味的多様性の詳細な評価
-- 人間の自由連想データとの比較
-- 生成AIの安全性やリスク評価への応用
+これまでの実験では、LLMに与える性格条件によって出力の多様性が変わる傾向が見えています。
 
-## Motivation / Application
+特に、一部のBig Five条件では通常条件より多様性が高くなる結果が得られています。
 
-将来的には、生成AIが一つの視点だけではなく、複数の観点から回答を生成できる仕組みにつなげたいと考えています。
+一方で、人間に近い条件設定にすれば単純に人間らしい多様性になるわけではなく、性格特性そのものが出力に与える影響について現在も分析しています。
 
-例えば、企業がSNSへ投稿する文章について、さまざまな受け取られ方や誤解・反発の可能性をAIが多角的に検討することで、投稿前のリスク検知などへの応用が期待できます。
+今後はデータを増やしながら、エントロピーだけでなく意味的な距離なども含めて考察を深める予定です。
+
+## この研究をどう活かしたいか
+
+将来的には、単純に「いろいろな答えを出すAI」ではなく、複数の視点から物事を考えられるAIにつなげたいと考えています。
+
+例えばSNS投稿について、
+
+「この表現は別の立場の人にはどう見えるか」
+
+「誤解や反発につながる可能性はないか」
+
+といったリスクを複数の視点から確認する用途にも応用できるのではないかと考えています。
+
+## 注意
+
+実際の研究で使用している人間データや生成データは、このリポジトリでは公開していません。
+
+また、APIキーなどの認証情報もGitHubには置かないようにしています。
 
 ## Author
 
 Tetsuhiro Ota  
-Graduate Student, Fukuoka Institute of Technology# LLM-diversity-analysis
-Analysis of LLM output diversity using Big Five personality prompts
+Graduate Student, Fukuoka Institute of Technology
